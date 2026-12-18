@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3-day holiday planner</title>
+<meta name="claude:search" content="A trip-planning dashboard for a 3-day holiday. Type any destination, dates and budget, and Claude searches for hotels, compares their prices, writes a day-by-day itinerary with recommended restaurants for each day, and lists what to book. The itinerary, notes and booking checklist can be edited in place. Similar to a travel agent's planner or a trip organiser app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1822);--ink:light-dark(#12202a,#e6edf2);--muted:light-dark(#56687500,#9fb1be);--mut:light-dark(#566875,#9fb1be);--sea:light-dark(#0a4a6e,#07324b);--sand:light-dark(#f4efe6,#102230);--line:light-dark(#dde4ea,#23394a);--card:light-dark(#ffffff,#10202d);--sun:#ff7a45;--sunInk:light-dark(#c94a17,#ff9a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.1;margin:0}
+h2{font-size:clamp(24px,3vw,32px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+a{color:var(--sunInk)}
+.small{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--sea);color:#fff;padding:36px 0 40px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.hero h1{font-size:clamp(32px,5vw,50px);margin-bottom:8px}
+.hero p.lead{margin:0 0 20px;color:#cfe3ee;max-width:60ch}
+.form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#cfe3ee;grid-column:span 2}
+.form label.dest{grid-column:span 4}
+.form label.wide{grid-column:span 6}
+@media(max-width:600px){.form label,.form label.dest{grid-column:span 6}}
+.form input,.form select{background:#fff;color:#12202a;border:0;border-radius:10px;padding:11px 12px;min-height:46px}
+.form label.dest input{font-family:Sora,sans-serif;font-size:22px;font-weight:600;min-height:56px}
+.go{grid-column:span 6;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.go button{background:var(--sun);color:#1b0d05;border:0;border-radius:999px;padding:13px 26px;font-weight:600;font-family:Sora,sans-serif;min-height:48px}
+.go button:disabled{opacity:.6;cursor:wait}
+#status{color:#ffd9c7;font-size:15px}
+.pass{background:#fff;color:#12202a;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgb(0 0 0/.25)}
+.pass .top{background:var(--sun);color:#1b0d05;padding:16px 20px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.pass .top b{font-family:Sora,sans-serif;font-size:26px;line-height:1.1;overflow-wrap:anywhere}
+.pass .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;padding:18px 20px}
+.pass .k{font-size:13px;color:#566875}
+.pass .v{font-family:Sora,sans-serif;font-weight:600;font-size:19px;line-height:1.2;overflow-wrap:anywhere}
+.pass .cut{border-top:2px dashed #dde4ea;margin:0 20px}
+.pass .foot{padding:14px 20px 18px;font-size:14px;color:#566875}
+.meter{height:8px;background:#e8eef2;border-radius:99px;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:#1f9d6b;width:0}
+</style>
+<header class="hero">
+ <div class="wrap">
+  <div>
+   <h1>Plan a 3-day holiday</h1>
+   <p class="lead">Type where you want to go. Claude searches hotels, compares prices, drafts a day-by-day itinerary and lines up everything you need to book.</p>
+   <form class="form" id="f">
+    <label class="dest">Destination<input id="dest" placeholder="e.g. Kyoto, Bali, Melbourne" autocomplete="off"></label>
+    <label>Flying from<input id="from" value="Singapore"></label>
+    <label>Start date<input id="start" type="date"></label>
+    <label>Travellers<select id="pax"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <label>Hotel budget / night<input id="budget" type="number" min="0" step="10" value="250"></label>
+    <label>Currency<select id="cur"><option>SGD</option><option>USD</option><option>EUR</option><option>GBP</option><option>AUD</option><option>JPY</option><option>MYR</option><option>THB</option></select></label>
+    <label>Pace<select id="pace"><option>Relaxed</option><option selected>Balanced</option><option>Packed</option></select></label>
+    <label>Interests<input id="interests" placeholder="food, temples, shopping" value="food, culture, views"></label>
+    <div class="go"><button type="submit" id="planBtn">Plan my trip</button><span id="status" role="status" aria-live="polite"></span></div>
+   </form>
+  </div>
+  <aside class="pass" aria-label="Trip summary">
+   <div class="top"><b id="sDest">—</b><span id="sNights">2 nights</span></div>
+   <div class="grid">
+    <div><div class="k">Dates</div><div class="v" id="sDates">—</div></div>
+    <div><div class="k">Travellers</div><div class="v" id="sPax">—</div></div>
+    <div style="grid-column:span 2"><div class="k">Hotel</div><div class="v" id="sHotel">Not chosen yet</div></div>
+    <div><div class="k">Est. cost, excl. flights</div><div class="v" id="sTotal">—</div></div>
+    <div><div class="k">Bookings done</div><div class="v" id="sBook">0 / 0</div><div class="meter"><i id="sMeter"></i></div></div>
+   </div>
+   <div class="cut"></div>
+   <div class="foot" id="sSummary">Enter a destination to start.</div>
+  </aside>
+ </div>
+</header>
+
+<style>
+.band{padding:40px 0}
+.band.alt{background:var(--sand)}
+.head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.head p{margin:6px 0 0;color:var(--mut)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.btn{background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#sampleNote{margin:0 0 14px}
+.hrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:18px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.hrow:last-child{border-bottom:1px solid var(--line)}
+.hrow.sel{background:linear-gradient(90deg,color-mix(in srgb,var(--sun) 12%,transparent),transparent 70%);margin:0 -12px;padding:16px 12px;border-radius:10px}
+.hrow b{font-family:Sora,sans-serif;font-size:18px}
+.hrow .meta{font-size:14px;color:var(--mut)}
+.hrow p{margin:4px 0 0;font-size:15px}
+.bar{position:relative;height:34px;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:8px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--sea);border-radius:8px}
+.bar span{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#fff;font-weight:600;font-size:15px;text-shadow:0 1px 2px rgb(0 0 0/.4);white-space:nowrap}
+.bar.cheap i{background:#1f9d6b}
+.hact{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.hact button{background:var(--sun);color:#1b0d05;border:0;border-radius:999px;padding:8px 16px;font-weight:600;min-height:44px}
+.hact button.on{background:var(--ink);color:var(--bg)}
+.hact a{display:inline-flex;align-items:center;padding:8px 14px;min-height:44px;border:1.5px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink)}
+@media(max-width:720px){.hrow{grid-template-columns:minmax(0,1fr)}.hact{justify-content:flex-start}}
+</style>
+<section class="band" id="hotels">
+ <div class="wrap">
+  <div class="head">
+   <div><h2>Hotels compared</h2><p>Price per room per night. Green is the cheapest. Pick one to add it to your bookings.</p></div>
+   <div class="seg" role="group" aria-label="Sort hotels"><button data-sort="price" aria-pressed="true">Cheapest</button><button data-sort="rating" aria-pressed="false">Top rated</button></div>
+  </div>
+  <p class="small" id="sampleNote">Sample plan for Kyoto with example prices. Enter your own destination above and press Plan my trip.</p>
+  <div id="hotelList"></div>
+  <p class="small" id="hotelSrc"></p>
+ </div>
+</section>
+
+<style>
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:900px){.days{grid-template-columns:minmax(0,1fr)}}
+.day{background:var(--card);border-radius:16px;padding:18px;border:1px solid var(--line)}
+.day .dn{font-size:13px;color:var(--sunInk);font-weight:600}
+.day input.title{font-family:Sora,sans-serif;font-weight:600;font-size:20px;border:0;background:transparent;width:100%;padding:4px 0;border-bottom:1.5px solid transparent}
+.day input.title:hover,.day input.title:focus{border-bottom-color:var(--line)}
+.it{display:grid;grid-template-columns:64px minmax(0,1fr) 66px 36px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.it input{border:1px solid transparent;background:transparent;border-radius:6px;padding:6px 4px;width:100%}
+.it input:hover,.it input:focus{border-color:var(--line);background:var(--bg)}
+.it .t{font-weight:600;color:var(--sunInk);font-size:15px}
+.it .c{text-align:right;font-size:15px}
+.it button{border:0;background:transparent;color:var(--mut);font-size:20px;min-height:36px}
+.addIt{margin-top:10px;width:100%;border:1.5px dashed var(--line);background:transparent;border-radius:10px;padding:8px;min-height:44px;color:var(--mut)}
+.dayTot{margin-top:8px;font-size:14px;color:var(--mut);text-align:right}
+.eat{margin-top:14px;padding-top:12px;border-top:2px solid var(--sun)}
+.eat h3{font-size:16px;margin-bottom:6px}
+.rs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.rs:first-of-type{border-top:0}
+.rs .ml{display:block;font-size:12px;font-weight:600;color:var(--sunInk)}
+.rs b{font-size:15px}
+.rs .rc{font-size:13px;color:var(--mut)}
+.rs p{margin:2px 0 0;font-size:14px}
+.ra{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.ra a{font-size:14px;white-space:nowrap}
+.ra button{border:0;background:transparent;color:var(--mut);font-size:18px;min-height:32px}
+.tips{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.tips div{border-left:4px solid var(--sun);padding:6px 12px;background:var(--card);border-radius:0 10px 10px 0}
+</style>
+<section class="band alt" id="itinerary">
+ <div class="wrap">
+  <div class="head">
+   <div><h2>Your 3-day itinerary</h2><p>Click any line to edit it. Costs are per person in your currency.</p></div>
+   <button class="btn" id="copyBtn">Copy itinerary</button>
+  </div>
+  <div class="days" id="days"></div>
+  <div class="tips" id="tips"></div>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.bk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.bk .w{font-weight:600}
+.bk .kind{font-size:13px;color:var(--mut)}
+.bk a{font-size:15px;white-space:nowrap}
+.st{border-radius:999px;padding:6px 14px;min-height:40px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:14px;white-space:nowrap}
+.st.done{background:#1f9d6b;color:#fff;border-color:#1f9d6b}
+.addBk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:14px}
+@media(max-width:600px){.addBk{grid-template-columns:minmax(0,1fr)}}
+.addBk input,textarea{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);min-height:44px}
+.addBk button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:10px 18px;min-height:44px}
+textarea{width:100%;min-height:260px;resize:vertical;line-height:1.5}
+.bkNote{font-size:14px;color:var(--mut);margin:10px 0 0}
+</style>
+<section class="band" id="bookings">
+ <div class="wrap two">
+  <div>
+   <div class="head"><div><h2>Bookings</h2><p>Open each booking site, book, then tick it off.</p></div></div>
+   <div id="bkList"></div>
+   <form class="addBk" id="addBk">
+    <input id="bkWhat" placeholder="Add a booking, e.g. airport transfer" aria-label="Booking name">
+    <input id="bkLink" placeholder="Link (optional)" aria-label="Booking link">
+    <button type="submit">Add</button>
+   </form>
+   <p class="bkNote">This page doesn't pay or reserve anything itself. Ask Claude in chat if you want help completing a booking on a site.</p>
+  </div>
+  <div>
+   <div class="head"><div><h2>Trip notes</h2><p>Passport, packing, confirmation numbers, anything else.</p></div></div>
+   <textarea id="notes" aria-label="Trip notes" placeholder="- Check passport validity (6 months)&#10;- Travel insurance&#10;- Hotel confirmation no.:"></textarea>
+   <p class="small" id="saved">Saved in this browser.</p>
+  </div>
+ </div>
+</section>
+
+<footer class="band alt"><div class="wrap small">Prices and opening hours change often; check them on the booking site before you pay.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safe=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
+const KEY='holiday-planner-v1';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();d.setDate(d.getDate()+14);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const parseD=s=>{const [y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d):null};
+const fmtD=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+function sample(){
+ const days=[
+  {title:'Eastern Kyoto & Gion',items:[{time:'07:30',activity:'Fushimi Inari torii gates, early before crowds',estCost:0},{time:'11:30',activity:'Lunch grazing at Nishiki Market',estCost:25},{time:'14:00',activity:'Kiyomizu-dera temple',estCost:5},{time:'16:00',activity:'Sannenzaka & Ninenzaka lanes',estCost:0},{time:'19:00',activity:'Dinner: Gyukatsu Kyoto Katsugyu',estCost:25}],
+   restaurants:[{meal:'Breakfast',name:'Inoda Coffee Honten',cuisine:'Kyoto coffee house',price:'$$',note:'Classic Kyoto breakfast set since 1940'},{meal:'Lunch',name:'Nishiki Market',cuisine:'Street food stalls',price:'$',note:'Graze on skewers, tamagoyaki and pickles'},{meal:'Dinner',name:'Gyukatsu Kyoto Katsugyu',cuisine:'Beef cutlet',price:'$$',note:'Crisp beef katsu; expect a short queue'}]},
+  {title:'Arashiyama & the Golden Pavilion',items:[{time:'08:00',activity:'Arashiyama bamboo grove',estCost:0},{time:'09:30',activity:'Tenryu-ji garden',estCost:6},{time:'12:30',activity:'Lunch: Shoraian tofu kaiseki',estCost:45},{time:'15:00',activity:'Kinkaku-ji',estCost:5},{time:'19:00',activity:'Dinner: Menbakaichidai fire ramen',estCost:20}],
+   restaurants:[{meal:'Coffee',name:'% Arabica Kyoto Arashiyama',cuisine:'Specialty coffee',price:'$',note:'Latte with river views'},{meal:'Lunch',name:'Shoraian',cuisine:'Tofu kaiseki',price:'$$$',note:'Hillside tofu courses; reserve ahead'},{meal:'Dinner',name:'Menbakaichidai',cuisine:'Ramen',price:'$',note:'Fun flaming green-onion ramen'}]},
+  {title:'Temples & going home',items:[{time:'08:30',activity:"Nanzen-ji and the Philosopher's Path",estCost:6},{time:'12:00',activity:'Lunch: Omen Ginkakuji udon',estCost:20},{time:'14:00',activity:'Kyoto Station shopping',estCost:30},{time:'16:00',activity:'Early dinner: Kyoto Ramen Koji',estCost:15},{time:'17:00',activity:'Haruka express to Kansai Airport',estCost:25}],
+   restaurants:[{meal:'Lunch',name:'Omen Ginkakuji',cuisine:'Udon',price:'$$',note:"Signature dipping udon by the Philosopher's Path"},{meal:'Early dinner',name:'Kyoto Ramen Koji',cuisine:'Ramen food court',price:'$',note:'Eight ramen shops inside Kyoto Station'}]}];
+ const s={dest:'Kyoto',from:'Singapore',start:today(),pax:2,budget:250,cur:'SGD',pace:'Balanced',interests:'food, culture, views',isSample:true,
+  summary:'Temples, gardens and food streets, split into east, west and a light last morning.',
+  hotels:[{name:'Hotel The Celestine Kyoto Gion',area:'Gion',rating:4.6,price:380,highlights:'Steps from Yasaka Shrine, large public bath',url:''},{name:'Mitsui Garden Hotel Kyoto Sanjo',area:'Downtown',rating:4.3,price:210,highlights:'Central, near Nishiki Market and subway',url:''},{name:'Sotetsu Fresa Inn Kyoto-Shijokarasuma',area:'Shijo-Karasuma',rating:4.1,price:130,highlights:'Simple and good value, by two subway lines',url:''},{name:'The Thousand Kyoto',area:'Kyoto Station',rating:4.6,price:420,highlights:'Calm design hotel, easy airport transfers',url:''},{name:'Piece Hostel Sanjo',area:'Downtown',rating:4.4,price:75,highlights:'Private rooms in a stylish hostel',url:''}],
+  sel:1,days,tips:['Buy an ICOCA card for buses and trains.','Many temples close by 17:00; start early.','Book popular dinners a few days ahead.'],sources:[],notes:'',sort:'price'};
+ s.bookings=makeBookings(s);return s;
+}
+function bookUrl(h,s){return safe(h.url)||'https://www.booking.com/searchresults.html?ss='+encodeURIComponent(h.name+' '+s.dest)}
+function mapUrl(r,s){return safe(r.url)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.name+' '+s.dest)}
+function flightUrl(s){return 'https://www.google.com/travel/flights?q='+encodeURIComponent(`flights from ${s.from} to ${s.dest} on ${s.start}`)}
+function makeBookings(s){
+ const out=[{id:'flight',what:`Flights ${s.from} → ${s.dest}`,kind:'Flights',link:flightUrl(s),done:false}];
+ const h=s.hotels[s.sel];
+ if(h)out.push({id:'hotel',what:h.name,kind:'Hotel, 2 nights',link:bookUrl(h,s),done:false});
+ const acts=s.days.flatMap(d=>d.items).filter(i=>+i.estCost>=20&&/ticket|tour|show|class|museum|pass|park|cruise|experience/i.test(i.activity)).slice(0,3);
+ acts.forEach(a=>out.push({id:uid(),what:a.activity,kind:'Activity',link:'https://www.google.com/search?q='+encodeURIComponent(a.activity+' '+s.dest+' tickets'),done:false}));
+ s.days.forEach((d,i)=>(d.restaurants||[]).filter(r=>r.reserve||/dinner/i.test(r.meal)||r.price==='$$$'||r.price==='$$$$').forEach(r=>out.push({id:uid(),what:'Table at '+r.name,kind:`Restaurant, day ${i+1} ${String(r.meal).toLowerCase()}`,link:mapUrl(r,s),done:false})));
+ out.push({id:'ins',what:'Travel insurance',kind:'Insurance',link:'',done:false});
+ return out;
+}
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||!Array.isArray(S.hotels)||S.isSample)S=sample();
+
+let t;
+function save(){clearTimeout(t);t=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$('saved').textContent='Saved in this browser.'}catch(e){$('saved').textContent='Could not save in this browser; copy your notes somewhere safe.'}},300)}
+const money=n=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:S.cur,maximumFractionDigits:0}).format(+n||0)}catch(e){return S.cur+' '+Math.round(+n||0)}};
+const rooms=()=>Math.ceil((+S.pax||1)/2);
+
+function fillForm(){$('dest').value=S.isSample?'':S.dest;$('from').value=S.from;$('start').value=S.start||today();$('pax').value=S.pax;$('budget').value=S.budget;$('cur').value=S.cur;$('pace').value=S.pace;$('interests').value=S.interests;$('notes').value=S.notes||''}
+
+function renderSummary(){
+ $('sDest').textContent=S.dest||'—';
+ const d=parseD(S.start);if(d){const e=new Date(d);e.setDate(e.getDate()+2);$('sDates').textContent=fmtD(d)+' – '+fmtD(e)}
+ $('sPax').textContent=S.pax+(S.pax==1?' person':' people')+' · '+rooms()+(rooms()>1?' rooms':' room');
+ const h=S.hotels[S.sel];$('sHotel').textContent=h?h.name:'Not chosen yet';
+ const act=S.days.reduce((a,d)=>a+d.items.reduce((b,i)=>b+(+i.estCost||0),0),0)*S.pax;
+ $('sTotal').textContent=money((h?h.price*2*rooms():0)+act);
+ const n=S.bookings.length,k=S.bookings.filter(b=>b.done).length;
+ $('sBook').textContent=k+' / '+n;$('sMeter').style.width=(n?k/n*100:0)+'%';
+ $('sSummary').textContent=S.summary||'';
+ $('sampleNote').hidden=!S.isSample;
+}
+function renderHotels(){
+ const idx=S.hotels.map((h,i)=>i).sort((a,b)=>S.sort==='rating'?S.hotels[b].rating-S.hotels[a].rating:S.hotels[a].price-S.hotels[b].price);
+ const max=Math.max(...S.hotels.map(h=>+h.price||0),1),min=Math.min(...S.hotels.map(h=>+h.price||0));
+ $('hotelList').innerHTML=idx.map(i=>{const h=S.hotels[i],on=i===S.sel,over=+S.budget&&h.price>S.budget;
+  return `<div class="hrow ${on?'sel':''}"><div><b>${esc(h.name)}</b><div class="meta">${esc(h.area)} · ★ ${esc(h.rating)} / 5${over?' · over budget':''}</div><p>${esc(h.highlights)}</p></div>
+  <div class="bar ${h.price===min?'cheap':''}"><i style="width:${Math.max(18,h.price/max*100)}%"></i><span>${esc(money(h.price))} / night</span></div>
+  <div class="hact"><button data-sel="${i}" class="${on?'on':''}">${on?'Selected':'Select'}</button><a href="${esc(bookUrl(h,S))}" target="_blank" rel="noopener">Book ↗</a></div></div>`}).join('');
+ document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sort===S.sort));
+ $('hotelSrc').innerHTML=S.sources?.length?'Sources: '+S.sources.filter(s=>safe(s.url)).slice(0,6).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join(' · '):'';
+}
+function renderDays(){
+ const d0=parseD(S.start);
+ $('days').innerHTML=S.days.map((d,di)=>{let dt='';if(d0){const x=new Date(d0);x.setDate(x.getDate()+di);dt=' · '+x.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
+  const tot=d.items.reduce((a,i)=>a+(+i.estCost||0),0);
+  return `<div class="day"><div class="dn">Day ${di+1}${esc(dt)}</div><input class="title" data-d="${di}" data-f="title" value="${esc(d.title)}" aria-label="Day ${di+1} title">
+  ${d.items.map((it,ii)=>`<div class="it"><input class="t" data-d="${di}" data-i="${ii}" data-f="time" value="${esc(it.time)}" aria-label="Time"><input data-d="${di}" data-i="${ii}" data-f="activity" value="${esc(it.activity)}" aria-label="Activity"><input class="c" type="number" min="0" data-d="${di}" data-i="${ii}" data-f="estCost" value="${esc(it.estCost)}" aria-label="Cost per person"><button data-del="${di}:${ii}" aria-label="Remove">×</button></div>`).join('')}
+  <button class="addIt" data-add="${di}">+ Add activity</button><div class="dayTot" id="dt${di}">${esc(money(tot))} per person</div>
+  ${(d.restaurants||[]).length?`<div class="eat"><h3>Where to eat</h3>${d.restaurants.map((r,ri)=>`<div class="rs"><div><span class="ml">${esc(r.meal)}</span><b>${esc(r.name)}</b><div class="rc">${esc(r.cuisine)}${r.price?' · '+esc(r.price):''}</div>${r.note?`<p>${esc(r.note)}</p>`:''}</div><div class="ra"><a href="${esc(mapUrl(r,S))}" target="_blank" rel="noopener">Map ↗</a><button data-rdel="${di}:${ri}" aria-label="Remove ${esc(r.name)}">×</button></div></div>`).join('')}</div>`:''}</div>`}).join('');
+ $('tips').innerHTML=(S.tips||[]).map(x=>`<div>${esc(x)}</div>`).join('');
+}
+function renderBookings(){
+ $('bkList').innerHTML=S.bookings.map((b,i)=>`<div class="bk"><div><div class="w">${esc(b.what)}</div><div class="kind">${esc(b.kind)}</div></div>${safe(b.link)?`<a href="${esc(b.link)}" target="_blank" rel="noopener">Open site ↗</a>`:'<span></span>'}<button class="st ${b.done?'done':''}" data-bk="${i}" aria-pressed="${b.done}">${b.done?'✓ Booked':'To book'}</button></div>`).join('');
+}
+function renderAll(){renderSummary();renderHotels();renderDays();renderBookings()}
+
+$('hotelList').addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(!b)return;S.sel=+b.dataset.sel;const h=S.hotels[S.sel];const bk=S.bookings.find(x=>x.id==='hotel');if(bk){bk.what=h.name;bk.link=bookUrl(h,S);bk.done=false}else S.bookings.splice(1,0,{id:'hotel',what:h.name,kind:'Hotel, 2 nights',link:bookUrl(h,S),done:false});renderHotels();renderBookings();renderSummary();save()});
+document.querySelectorAll('[data-sort]').forEach(b=>b.addEventListener('click',()=>{S.sort=b.dataset.sort;renderHotels();save()}));
+$('days').addEventListener('input',e=>{const x=e.target,d=+x.dataset.d,f=x.dataset.f;if(!f)return;if(x.dataset.i===undefined)S.days[d][f]=x.value;else{const it=S.days[d].items[+x.dataset.i];it[f]=f==='estCost'?(+x.value||0):x.value;if(f==='estCost')$('dt'+d).textContent=money(S.days[d].items.reduce((a,i)=>a+(+i.estCost||0),0))+' per person'}renderSummary();save()});
+$('days').addEventListener('click',e=>{const a=e.target.closest('[data-add]'),r=e.target.closest('[data-del]');
+ if(a){const d=+a.dataset.add;S.days[d].items.push({time:'',activity:'',estCost:0});renderDays();const ins=$('days').children[d].querySelectorAll('input[data-f=activity]');ins[ins.length-1]?.focus()}
+ if(r){const [d,i]=r.dataset.del.split(':').map(Number);S.days[d].items.splice(i,1);renderDays()}
+ const rd=e.target.closest('[data-rdel]');
+ if(rd){const [d,i]=rd.dataset.rdel.split(':').map(Number);S.days[d].restaurants.splice(i,1);renderDays();save()}
+ if(a||r){renderSummary();save()}});
+$('bkList').addEventListener('click',e=>{const b=e.target.closest('[data-bk]');if(!b)return;const k=S.bookings[+b.dataset.bk];k.done=!k.done;renderBookings();renderSummary();save()});
+$('addBk').addEventListener('submit',e=>{e.preventDefault();const w=$('bkWhat').value.trim();if(!w)return;let l=$('bkLink').value.trim();if(l&&!/^https?:\/\//i.test(l))l='https://'+l;S.bookings.push({id:uid(),what:w,kind:'Added by you',link:l.replace(/^http:/i,'https:'),done:false});$('bkWhat').value='';$('bkLink').value='';renderBookings();renderSummary();save()});
+$('notes').addEventListener('input',e=>{S.notes=e.target.value;$('saved').textContent='Saving…';save()});
+$('copyBtn').addEventListener('click',async()=>{const h=S.hotels[S.sel];
+ const txt=`${S.dest} – 3-day plan\nHotel: ${h?h.name+' ('+money(h.price)+'/night)':'tbc'}\n\n`+S.days.map((d,i)=>`Day ${i+1}: ${d.title}\n`+d.items.map(it=>`  ${it.time}  ${it.activity}${+it.estCost?' – '+money(it.estCost):''}`).join('\n')+((d.restaurants||[]).length?'\n  Where to eat:\n'+d.restaurants.map(r=>`   - ${r.meal}: ${r.name} (${r.cuisine}${r.price?', '+r.price:''})${r.note?' – '+r.note:''}`).join('\n'):'')).join('\n\n')+(S.notes?`\n\nNotes:\n${S.notes}`:'');
+ try{await navigator.clipboard.writeText(txt);$('copyBtn').textContent='Copied ✓'}catch(e){$('copyBtn').textContent='Copy blocked'}setTimeout(()=>$('copyBtn').textContent='Copy itinerary',1800)});
+
+let ask=null;
+(async()=>{try{ask=await window.claude?.use?.('sample')}catch(e){ask=null}})();
+
+$('f').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const f={dest:$('dest').value.trim(),from:$('from').value.trim()||'Singapore',start:$('start').value||today(),pax:+$('pax').value,budget:+$('budget').value||0,cur:$('cur').value,pace:$('pace').value,interests:$('interests').value.trim()};
+ if(!f.dest){$('status').textContent='Type a destination first.';$('dest').focus();return}
+ if(!ask){$('status').textContent='Planning needs Claude. Open this page on claude.ai and allow it to ask Claude.';return}
+ const btn=$('planBtn');btn.disabled=true;let sec=0;const tick=setInterval(()=>{$('status').textContent=`Searching hotels and building your itinerary… ${++sec}s`},1000);$('status').textContent='Searching hotels and building your itinerary…';
+ try{
+  let web=false;try{web=!!(await ask.limits())?.webSearch}catch(_){}
+  const prompt=`You are a travel planning assistant. Plan a 3-day, 2-night holiday.
+Destination: ${f.dest}
+Travelling from: ${f.from}
+Start date: ${f.start}
+Travellers: ${f.pax}
+Hotel budget: about ${f.budget} ${f.cur} per room per night
+Pace: ${f.pace}
+Interests: ${f.interests||'general sightseeing'}
+${web?'Search the web for current hotel prices and real hotels in good areas for a short stay.':''}
+Return ONLY JSON with this shape:
+{"destination":"clean place name","summary":"one sentence describing the plan","hotels":[{"name":"","area":"neighbourhood","rating":4.5,"price":0,"highlights":"under 12 words","url":"https booking or official page, or empty"}],"days":[{"title":"short theme","items":[{"time":"09:00","activity":"what and where, under 10 words","estCost":0}],"restaurants":[{"meal":"Breakfast|Lunch|Dinner|Coffee","name":"real restaurant name","cuisine":"","price":"$ to $$$$","note":"why go / what to order, under 12 words","reserve":false,"url":"https page or empty"}]}],"tips":["short practical tip"],"sources":[{"title":"","url":""}]}
+Rules: exactly 5 hotels across price levels around the budget; price is a number in ${f.currency||f.cur} per room per night; rating out of 5. Exactly 3 days with 4-6 items each, sensible travel order, day 1 starts after arrival and day 3 ends with departure. Each day has 2-3 recommended restaurants (real, currently open, well reviewed, near that day's sights, matching the budget level), and the lunch and dinner items in the schedule name those restaurants, e.g. "Dinner: <name>". Set reserve true where a booking is advised. estCost is a number in ${f.cur} per person (0 if free). 3-5 tips.`;
+  const r=await ask.json(prompt,{webSearch:web});
+  if(!r||!Array.isArray(r.hotels)||!Array.isArray(r.days)||!r.hotels.length)throw {message:'The answer came back incomplete.'};
+  const num=v=>{const n=parseFloat(String(v).replace(/[^\d.]/g,''));return isFinite(n)?n:0};
+  const hotels=r.hotels.slice(0,8).map(h=>({name:String(h.name||'Hotel'),area:String(h.area||''),rating:Math.min(5,num(h.rating))||'–',price:num(h.price),highlights:String(h.highlights||''),url:safe(h.url)}));
+  const days=r.days.slice(0,3).map(d=>({title:String(d.title||''),items:(d.items||[]).map(i=>({time:String(i.time||''),activity:String(i.activity||''),estCost:num(i.estCost)})),restaurants:(Array.isArray(d.restaurants)?d.restaurants:[]).slice(0,4).map(x=>({meal:String(x.meal||'Meal'),name:String(x.name||''),cuisine:String(x.cuisine||''),price:String(x.price||''),note:String(x.note||''),reserve:!!x.reserve,url:safe(x.url)})).filter(x=>x.name)}));
+  while(days.length<3)days.push({title:'Free day',items:[]});
+  const best=hotels.map((h,i)=>i).filter(i=>!f.budget||hotels[i].price<=f.budget).sort((a,b)=>hotels[b].rating-hotels[a].rating)[0];
+  S={...f,dest:String(r.destination||f.dest),isSample:false,summary:String(r.summary||''),hotels,days,sel:best??0,tips:(r.tips||[]).map(String).slice(0,5),sources:(r.sources||[]).filter(s=>s&&safe(s.url)).map(s=>({title:String(s.title||''),url:s.url})),notes:S.notes||'',sort:'price'};
+  S.bookings=makeBookings(S);
+  renderAll();save();$('status').textContent='Done. Hotel picked within budget; change it below.';
+  document.getElementById('hotels').scrollIntoView({behavior:'smooth'});
+ }catch(err){
+  $('status').textContent=err?.code==='rate_limited'?'Claude is busy right now. Try again in a minute.':err?.code==='not_granted'?'Permission to ask Claude was declined.':'Something went wrong: '+(err?.message||'please try again.');
+ }finally{clearInterval(tick);btn.disabled=false}
+});
+
+function start(d){if(d&&d.S&&Array.isArray(d.S.hotels)&&!d.S.isSample)S=d.S;fillForm();renderAll()}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
