@@ -105,3 +105,20 @@ test("shows a friendly error when the API fails", async ({ page }) => {
   await page.getByRole("button", { name: "Plan my trip" }).click();
   await expect(page.getByRole("status")).toContainText("busy");
 });
+
+test("asks for an access code when the server needs one", async ({ page }) => {
+  let sent = "";
+  await page.route("**/api/plan", (route) => {
+    sent = route.request().headers()["x-access-code"] || "";
+    return sent === "secret"
+      ? route.fulfill({ json: { trip: mockTrip } })
+      : route.fulfill({ status: 401, json: { error: "x", code: "access" } });
+  });
+  await page.goto("/");
+  await page.getByLabel("Destination").fill("Penang");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await expect(page.getByRole("status")).toContainText("access code");
+  await page.getByLabel("Access code").fill("secret");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await expect(page.getByRole("status")).toContainText("Done");
+});

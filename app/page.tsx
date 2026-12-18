@@ -31,12 +31,17 @@ export default function Home() {
   const [saved, setSaved] = useState("Saved in this browser.");
   const [copyLabel, setCopyLabel] = useState("Copy itinerary");
   const [formKey, setFormKey] = useState(0);
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load the saved trip after mount (localStorage is browser-only).
   useEffect(() => {
     const stored = localTripStore.load();
     setTrip(stored && !stored.isSample ? stored : sampleTrip());
+    const c = localStorage.getItem("holiday-planner-code") || "";
+    setCode(c);
+    if (c) setNeedCode(true);
     setFormKey((k) => k + 1);
     setLoaded(true);
   }, []);
@@ -64,7 +69,7 @@ export default function Home() {
     try {
       const res = await fetch("/api/plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-access-code": code },
         body: JSON.stringify(req),
       });
       let data: { trip?: Trip; error?: string; code?: string } = {};
@@ -74,6 +79,10 @@ export default function Home() {
         /* non-JSON error page */
       }
       if (!res.ok || !data.trip) {
+        if (res.status === 401 && data.code === "access") {
+          setNeedCode(true);
+          throw new Error("This site needs an access code. Type it in the box and press Plan my trip again.");
+        }
         if (res.status === 429 || data.code === "rate_limited") throw new Error("Claude is busy right now. Try again in a minute.");
         throw new Error(data.error || "Something went wrong. Please try again.");
       }
@@ -108,6 +117,22 @@ export default function Home() {
             <p className="lead">
               Type where you want to go. Claude searches hotels, compares prices, drafts a day-by-day itinerary and lines up everything you need to book.
             </p>
+            {needCode && (
+              <label className="codeBox">
+                Access code
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value);
+                    try {
+                      localStorage.setItem("holiday-planner-code", e.target.value);
+                    } catch {}
+                  }}
+                />
+              </label>
+            )}
             <TripForm key={formKey} initial={toRequest(trip)} busy={busy} status={status} onPlan={plan} onError={setStatus} />
           </div>
           <SummaryCard trip={trip} />

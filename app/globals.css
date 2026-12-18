@@ -113,3 +113,5 @@ a{color:var(--sunInk)}
 .addBk button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:10px 18px;min-height:44px}
 textarea{width:100%;min-height:260px;resize:vertical;line-height:1.5}
 .bkNote{font-size:14px;color:var(--mut);margin:10px 0 0}
+.codeBox{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#cfe3ee;margin:0 0 12px;max-width:320px}
+.codeBox input{background:#fff;color:#12202a;border:0;border-radius:10px;padding:11px 12px;min-height:46px;color-scheme:light}

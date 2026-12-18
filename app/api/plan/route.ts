@@ -13,7 +13,21 @@ const STATUS: Record<PlanError["code"], number> = {
   upstream: 502,
 };
 
+/** If APP_ACCESS_CODE is set, only people who know it can plan (protects your API credits on a public site). */
+function allowed(request: Request): boolean {
+  const code = process.env.APP_ACCESS_CODE;
+  if (!code) return true;
+  const given = request.headers.get("x-access-code") || "";
+  if (given.length !== code.length) return false;
+  let diff = 0;
+  for (let i = 0; i < code.length; i++) diff |= code.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+
 export async function POST(request: Request) {
+  if (!allowed(request)) {
+    return NextResponse.json({ error: "Enter the right access code to plan a trip.", code: "access" }, { status: 401 });
+  }
   let body: unknown;
   try {
     body = await request.json();

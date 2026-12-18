@@ -13,6 +13,12 @@ Built from [HANDOVER.md](HANDOVER.md) and the prototype in `prototype/holiday-pl
 
 A plan takes about 30–60 seconds because Claude searches the web first.
 
+## Put it online (Vercel)
+
+Import the repo in Vercel and add these environment variables in Project Settings → Environment Variables:
+- `ANTHROPIC_API_KEY`: your key
+- `APP_ACCESS_CODE`: a code you choose. The site asks for it before planning, so strangers with the link can't use your API credits.
+
 ## How it works
 
 - `app/api/plan/route.ts` checks the form, then `lib/planner.ts` calls the Anthropic Messages API (model `claude-sonnet-5-5`, change with `CLAUDE_MODEL`) with the web search tool. The key stays on the server.
